@@ -19,6 +19,10 @@ write_files:
     Restart=on-failure
     RestartSec=10
     ExecStartPre=/bin/mkdir -p /var/lib/rqlite
+    # The rqlite image runs rqlited as a non-root user, which must be able
+    # to write the mounted host dir. World-writable is fine on this
+    # single-purpose, IAP-only, ephemeral VM.
+    ExecStartPre=/bin/chmod 0777 /var/lib/rqlite
     ExecStartPre=/usr/bin/docker pull @RQLITE_IMAGE@
     ExecStartPre=-/usr/bin/docker rm -f rqlite
     ExecStart=/usr/bin/docker run --name rqlite \
