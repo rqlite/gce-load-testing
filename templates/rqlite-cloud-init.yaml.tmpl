@@ -1,0 +1,41 @@
+#cloud-config
+
+# rqlite node on Container-Optimized OS. The container runs with host
+# networking so 4001/4002 sit directly on the VM's NIC -- no docker NAT in
+# the benchmark path. Data lives on the boot disk (pd-ssd) at /var/lib/rqlite.
+
+write_files:
+- path: /etc/systemd/system/rqlite.service
+  permissions: "0644"
+  owner: root
+  content: |
+    [Unit]
+    Description=rqlite node @NODE_ID@
+    Wants=gcr-online.target
+    After=gcr-online.target docker.service
+
+    [Service]
+    TimeoutStartSec=300
+    Restart=on-failure
+    RestartSec=10
+    ExecStartPre=/bin/mkdir -p /var/lib/rqlite
+    ExecStartPre=/usr/bin/docker pull @RQLITE_IMAGE@
+    ExecStartPre=-/usr/bin/docker rm -f rqlite
+    ExecStart=/usr/bin/docker run --name rqlite \
+      --network host \
+      -v /var/lib/rqlite:/rqlite/file \
+      @RQLITE_IMAGE@ \
+      -node-id @NODE_ID@ \
+      -http-addr 0.0.0.0:4001 \
+      -http-adv-addr @NODE_IP@:4001 \
+      -raft-addr 0.0.0.0:4002 \
+      -raft-adv-addr @NODE_IP@:4002 \
+      @CLUSTER_ARGS@ @OTEL_ARGS@
+    ExecStop=/usr/bin/docker stop rqlite
+
+    [Install]
+    WantedBy=multi-user.target
+
+runcmd:
+- systemctl daemon-reload
+- systemctl start rqlite.service

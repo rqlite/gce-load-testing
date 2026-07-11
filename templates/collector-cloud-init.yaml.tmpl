@@ -1,0 +1,92 @@
+#cloud-config
+
+# Google-Built OpenTelemetry Collector on Container-Optimized OS, per
+# https://docs.cloud.google.com/stackdriver/docs/instrumentation/opentelemetry-collector-cos
+# adapted for cross-VM sources: host networking instead of a docker bridge,
+# because the rqlite nodes push OTLP from other VMs, not sibling containers.
+#
+# Pipeline: OTLP in -> memory_limiter -> gcp resource detection -> stamp
+# run_id on every datapoint -> batch -> Google Managed Prometheus.
+
+write_files:
+- path: /etc/otelcol/config.yaml
+  permissions: "0644"
+  owner: root
+  content: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 65
+        spike_limit_percentage: 20
+      resourcedetection:
+        detectors: [gcp]
+        timeout: 10s
+        # Never clobber identity the senders set themselves; per-node
+        # identity must come from rqlite's own resource attributes, not
+        # from this VM's metadata.
+        override: false
+      attributes/run_id:
+        actions:
+        - key: run_id
+          value: "@RIG_ID@"
+          action: upsert
+      batch:
+        # Monitoring API accepts at most 200 series per write.
+        send_batch_size: 200
+        send_batch_max_size: 200
+        timeout: 5s
+
+    exporters:
+      googlemanagedprometheus:
+
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+
+    service:
+      extensions: [health_check]
+      pipelines:
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter, resourcedetection, attributes/run_id, batch]
+          exporters: [googlemanagedprometheus]
+      telemetry:
+        logs:
+          level: info
+
+- path: /etc/systemd/system/otelcol.service
+  permissions: "0644"
+  owner: root
+  content: |
+    [Unit]
+    Description=Google-Built OpenTelemetry Collector
+    Wants=gcr-online.target
+    After=gcr-online.target docker.service
+
+    [Service]
+    TimeoutStartSec=300
+    Restart=on-failure
+    RestartSec=10
+    ExecStartPre=/usr/bin/docker pull @GBOC_IMAGE@
+    ExecStartPre=-/usr/bin/docker rm -f otelcol
+    ExecStart=/usr/bin/docker run --name otelcol \
+      --network host \
+      -v /etc/otelcol:/etc/otelcol \
+      @GBOC_IMAGE@ \
+      --config=/etc/otelcol/config.yaml
+    ExecStop=/usr/bin/docker stop otelcol
+
+    [Install]
+    WantedBy=multi-user.target
+
+runcmd:
+- systemctl daemon-reload
+- systemctl start otelcol.service
