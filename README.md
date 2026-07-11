@@ -1,4 +1,4 @@
-# rqlite-test-load
+# gce-load-testing
 
 Repeatable performance-test rigs for [rqlite](https://rqlite.io) on GCP.
 One command provisions an ephemeral, fixed-shape cluster plus load generator,
