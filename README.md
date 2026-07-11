@@ -74,6 +74,27 @@ which cleanly separates "rqlite isn't pushing" from "the pipeline is broken."
 
 Export is plaintext gRPC inside the VPC (firewalled to rig VMs only).
 
+## Running load
+
+```bash
+./run-load.sh                     # all scenarios in scenarios/, against the latest rig
+./run-load.sh write-batched       # just one
+./run-load.sh --upload            # also copy results to the GCS bucket
+```
+
+The load tool is **rqbench, shipped inside the rqlite image itself** — the
+loadgen drives load with the same image the nodes run. Scenarios are small
+sourceable files in `scenarios/` (statement, request count, batch size,
+queued/txn flags, concurrent `CLIENTS`); add a scenario by adding a file.
+Each scenario produces `runs/<rig>/load-<scenario>.log` (raw output) and
+`results-<scenario>.json` (parameters, start/end timestamps for correlating
+with Cloud Monitoring, wall-clock statements/sec).
+
+Current limitation: rqbench has no machine-readable output, so throughput is
+wall-clock-derived and there are no client-side latency percentiles. A
+`-json` output mode in rqbench would fix both — the runner has a marked slot
+for it.
+
 ## Looking at a run
 
 - **Live**: [Metrics Explorer](https://console.cloud.google.com/monitoring/metrics-explorer),
@@ -128,6 +149,8 @@ open at *both* layers to be reachable from another VM.
 setup.sh              one-time project setup (idempotent)
 up.sh                 provision a rig            down.sh   destroy a rig
 smoke.sh              validate a rig             status.sh what's running/billing
+run-load.sh           run load scenarios from the loadgen VM
+scenarios/            load scenarios (sourceable .env files)
 lib/common.sh         defaults + helpers
 templates/            cloud-init for rqlite nodes and the GBOC collector
 runs/<rig-id>/        rendered configs + rig.json + /status snapshot (gitignored)
@@ -136,8 +159,9 @@ config.env(.example)  local overrides
 
 ## Roadmap
 
-1. **Runner + scenarios** — `run-load.sh` driving rqbench/load tool from the
-   loadgen VM; scenario suite as config files; distinct `run_id` per scenario.
+1. ~~Runner + scenarios~~ — done (`run-load.sh` + `scenarios/`). Still open:
+   client-side latency percentiles (needs a rqbench `-json` mode) and a
+   distinct `run_id` per scenario.
 2. **Harvester** — merge loadgen client results with Monitoring API
    aggregates into a summary JSON per run, uploaded to `gs://<project>-rqlite-perf`.
 3. **Compare tool** — diff a run against a designated baseline; nonzero exit
