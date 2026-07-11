@@ -34,7 +34,7 @@ write_files:
       -http-adv-addr @NODE_IP@:4001 \
       -raft-addr 0.0.0.0:4002 \
       -raft-adv-addr @NODE_IP@:4002 \
-      @CLUSTER_ARGS@ @OTEL_ARGS@
+      @CLUSTER_ARGS@ @EXTRA_ARGS@
     ExecStop=/usr/bin/docker stop rqlite
 
     [Install]

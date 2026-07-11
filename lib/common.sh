@@ -26,12 +26,12 @@ RQLITE_IMAGE="${RQLITE_IMAGE:-rqlite/rqlite:dev}"
 GBOC_VERSION="${GBOC_VERSION:-0.155.0}"
 GBOC_IMAGE_REPO="us-docker.pkg.dev/cloud-ops-agents-artifacts/google-cloud-opentelemetry-collector/otelcol-google"
 
-# Extra rqlited flags enabling OTLP export. The literal token {collector} is
-# replaced with the collector VM's internal IP at provision time, e.g.:
-#   RQLITE_OTEL_FLAGS="-otel-endpoint {collector}:4317"
-# Left empty by default until the top-of-tree flag name is settled; the rig
-# and the telemetrygen smoke test work without it.
-RQLITE_OTEL_FLAGS="${RQLITE_OTEL_FLAGS:-}"
+# Extra rqlited flags, appended verbatim to every node's command line --
+# OTLP export config, experimental flags, whatever the run needs. The literal
+# token {collector} is replaced with the collector VM's internal IP at
+# provision time, e.g.:
+#   RQLITE_EXTRA_FLAGS="-otel-endpoint {collector}:4317"
+RQLITE_EXTRA_FLAGS="${RQLITE_EXTRA_FLAGS:-}"
 
 # Machine shapes. Fixed shapes are the point -- change deliberately, not per run.
 NODE_MACHINE_TYPE="${NODE_MACHINE_TYPE:-c3-standard-4}"

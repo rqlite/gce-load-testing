@@ -21,9 +21,9 @@ Usage: ./up.sh [options]
 Options (defaults in brackets; also settable via config.env):
   --nodes N                  number of rqlite nodes [1]
   --rqlite-image IMG         rqlite Docker image [${RQLITE_IMAGE}]
-  --otel-flags "FLAGS"       extra rqlited flags enabling OTLP export;
+  --rqlite-flags "FLAGS"     extra rqlited flags, appended verbatim;
                              {collector} expands to the collector's internal IP
-                             [${RQLITE_OTEL_FLAGS:-<empty>}]
+                             [${RQLITE_EXTRA_FLAGS:-<empty>}]
   --machine-type T           rqlite node shape [${NODE_MACHINE_TYPE}]
   --loadgen-machine-type T   load generator shape [${LOADGEN_MACHINE_TYPE}]
   --disk-type T              node boot disk type [${NODE_DISK_TYPE}]
@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --nodes)                 NODES="$2"; shift 2 ;;
     --rqlite-image)          RQLITE_IMAGE="$2"; shift 2 ;;
-    --otel-flags)            RQLITE_OTEL_FLAGS="$2"; shift 2 ;;
+    --rqlite-flags)          RQLITE_EXTRA_FLAGS="$2"; shift 2 ;;
     --machine-type)          NODE_MACHINE_TYPE="$2"; shift 2 ;;
     --loadgen-machine-type)  LOADGEN_MACHINE_TYPE="$2"; shift 2 ;;
     --disk-type)             NODE_DISK_TYPE="$2"; shift 2 ;;
@@ -79,9 +79,9 @@ if ((SPOT)); then
 fi
 
 log "Rig ${RIG_ID}: ${NODES}x ${NODE_MACHINE_TYPE} (${NODE_DISK_TYPE} ${NODE_DISK_SIZE_GB}GB), image ${RQLITE_IMAGE}"
-if [[ -z "${RQLITE_OTEL_FLAGS}" ]]; then
-  warn "no --otel-flags set: rqlite will not push metrics to the collector" \
-       "(pipeline is still validated by smoke.sh via telemetrygen)"
+if [[ "${RQLITE_EXTRA_FLAGS}" != *"{collector}"* ]]; then
+  log "note: rqlite flags don't reference {collector}; rqlite won't push metrics" \
+      "(smoke.sh still validates the pipeline via telemetrygen)"
 fi
 
 # --- Reserve internal IPs ----------------------------------------------------
@@ -115,7 +115,7 @@ if ((NODES > 1)); then
   CLUSTER_ARGS="-bootstrap-expect ${NODES} -join $(IFS=,; echo "${raft_addrs[*]}")"
 fi
 
-OTEL_ARGS="${RQLITE_OTEL_FLAGS//\{collector\}/${COLLECTOR_IP}}"
+EXTRA_ARGS="${RQLITE_EXTRA_FLAGS//\{collector\}/${COLLECTOR_IP}}"
 
 render "${ROOT_DIR}/templates/collector-cloud-init.yaml.tmpl" \
   "${RIG_DIR}/collector-cloud-init.yaml" \
@@ -129,7 +129,7 @@ for ((i = 1; i <= NODES; i++)); do
     "NODE_ID=${i}" \
     "NODE_IP=${NODE_IPS[$((i - 1))]}" \
     "CLUSTER_ARGS=${CLUSTER_ARGS}" \
-    "OTEL_ARGS=${OTEL_ARGS}"
+    "EXTRA_ARGS=${EXTRA_ARGS}"
 done
 
 # --- Create instances -----------------------------------------------------------
@@ -227,7 +227,7 @@ print(json.load(open('${RIG_DIR}/status-node-1.json'))['build']['version'])
   printf '  "nodes": %s,\n' "${NODES}"
   printf '  "rqlite_image": "%s",\n' "${RQLITE_IMAGE}"
   printf '  "rqlite_version": "%s",\n' "${RQLITE_VERSION}"
-  printf '  "otel_flags": "%s",\n' "${OTEL_ARGS}"
+  printf '  "rqlite_extra_flags": "%s",\n' "${EXTRA_ARGS}"
   printf '  "gboc_version": "%s",\n' "${GBOC_VERSION}"
   printf '  "node_machine_type": "%s",\n' "${NODE_MACHINE_TYPE}"
   printf '  "node_disk": "%s-%sGB",\n' "${NODE_DISK_TYPE}" "${NODE_DISK_SIZE_GB}"

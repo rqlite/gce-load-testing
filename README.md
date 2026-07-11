@@ -56,18 +56,19 @@ Rigs record their project and zone in `runs/<rig>/rig.json`, and `down.sh` /
 `smoke.sh` target that recorded location — so a rig brought up with
 `--project foo` tears down correctly regardless of your gcloud default.
 
-## rqlite OTel export
+## Extra rqlited flags (including OTel export)
 
-Top-of-tree rqlite can push metrics to an OTLP endpoint. Pass the relevant
-`rqlited` flags via `--otel-flags` (or `RQLITE_OTEL_FLAGS` in `config.env`);
-the token `{collector}` expands to the collector VM's internal IP:
+`--rqlite-flags` (or `RQLITE_EXTRA_FLAGS` in `config.env`) appends arbitrary
+flags to every node's `rqlited` command line — OTLP export config,
+experimental flags, whatever the run needs. The token `{collector}` expands
+to the collector VM's internal IP:
 
 ```bash
-./up.sh --nodes 3 --otel-flags "-otel-endpoint {collector}:4317"
+./up.sh --nodes 3 --rqlite-flags "-otel-endpoint {collector}:4317 -some-other-flag"
 ```
 
-**Adjust the flag name to whatever rqlite master settles on** — it's plumbed
-through verbatim. Until set, rigs come up without rqlite telemetry, but
+The flags land in `runs/<rig>/rig.json`, so every run records what it ran
+with. Without a `{collector}` reference rigs come up without rqlite telemetry, but
 `smoke.sh` still validates the pipeline with synthetic metrics
 ([telemetrygen](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/cmd/telemetrygen)),
 which cleanly separates "rqlite isn't pushing" from "the pipeline is broken."
