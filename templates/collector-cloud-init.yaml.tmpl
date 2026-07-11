@@ -88,5 +88,11 @@ write_files:
     WantedBy=multi-user.target
 
 runcmd:
+# COS's host firewall accepts only inbound SSH by default, and with
+# --network=host Docker does not open ports for us. The VPC firewall still
+# restricts sources to rig VMs; this opens the guest layer.
+- iptables -w -A INPUT -p tcp --dport 4317 -j ACCEPT
+- iptables -w -A INPUT -p tcp --dport 4318 -j ACCEPT
+- iptables -w -A INPUT -p tcp --dport 13133 -j ACCEPT
 - systemctl daemon-reload
 - systemctl start otelcol.service

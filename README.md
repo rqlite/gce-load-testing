@@ -115,6 +115,13 @@ OTLP (4317/4318/13133) accept traffic only from other rig VMs, by network tag.
 Rig VMs run as a dedicated service account whose only powers are writing
 metrics and logs.
 
+There are **two firewall layers**: the VPC rules above, and [COS's host
+firewall](https://docs.cloud.google.com/container-optimized-os/docs/how-to/firewall),
+which accepts only inbound SSH by default. Because the containers use
+`--network=host`, Docker does not open host ports for them, so the cloud-init
+`runcmd` adds the iptables ACCEPT rules for rqlite/OTLP ports. A port must be
+open at *both* layers to be reachable from another VM.
+
 ## Layout
 
 ```
@@ -142,6 +149,11 @@ config.env(.example)  local overrides
 
 ## Troubleshooting
 
+- **Service healthy on its own VM but unreachable from other VMs** (readiness
+  probes time out while `curl localhost:...` works on the box): the COS host
+  firewall is blocking it — see Security posture. Check with
+  `sudo iptables -L INPUT -n`; the cloud-init `runcmd` should have added
+  ACCEPT rules for the service's ports.
 - **Collector unhealthy / config rejected**: `sudo docker logs otelcol` on the
   collector VM. If the `attributes` processor is unavailable in a GBOC
   release, stamp `run_id` via the `resource` processor plus the
