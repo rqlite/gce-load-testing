@@ -21,6 +21,7 @@ gcloud services enable \
   iap.googleapis.com \
   iam.googleapis.com \
   storage.googleapis.com \
+  telemetry.googleapis.com \
   --project "${PROJECT}"
 
 # --- Network -------------------------------------------------------------------
